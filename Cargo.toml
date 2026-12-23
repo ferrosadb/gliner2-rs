@@ -59,6 +59,13 @@ hf-hub = { version = "0.5.0", default-features = false, features = ["ureq"] }
 # fails with "tokenizer version '1.0' is not `2.0`; convert it first". Every
 # shipped tokenizer.json here is a `1.0` file, so it is not optional for us.
 #
+# `normalizers` is required, not optional: a tokenizer.json with a normalizer
+# (NFC in the QRRanker checkpoint) fails to load without it, with
+# "reading the `NFC` normalizer needs the `normalizers` feature".
+#
+# `unigram` is what the GLiNER checkpoints use: their tokenizer.json is a
+# Unigram model, and without the feature loading fails by name.
+#
 # `bpe` is deliberately absent: in tk-encode the BPE model is compiled
 # unconditionally (only `unigram` and `wordpiece` are gated), and the feature
 # gates nothing but tk-serialize's own tests. `default` would add
@@ -71,6 +78,8 @@ hf-hub = { version = "0.5.0", default-features = false, features = ["ureq"] }
 tokenizers = { version = "1.0", default-features = false, features = [
     "regex",
     "convert",
+    "normalizers",
+    "unigram",
 ] }
 anyhow = "1.0"
 half = "2.4"
