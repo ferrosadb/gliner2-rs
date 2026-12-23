@@ -47,28 +47,30 @@ ndarray = "0.17"
 # keeps TLS on `rustls`: hf-hub's default set pulls `native-tls` and with it
 # `openssl` — a C library and its CVE stream — for no gain here.
 hf-hub = { version = "0.5.0", default-features = false, features = ["ureq"] }
-# Default features pull in `esaxx_fast`, which compiles a C++ translation unit
-# through `esaxx-rs/cpp` with the STATIC CRT (/MT) on MSVC. Most C/C++ crates use
-# the dynamic one (/MD), and two CRTs in one image is what LNK2038 refuses:
-# linking `gliner2-rs` beside `tesseract-rs` fails outright on Windows. A
-# consumer cannot undo this — Cargo features are additive — so the choice has to
-# be made here.
+# tokenizers 1.0: the C dependencies are gone outright. 0.23 needed either
+# `onig` or `fancy-regex` as the `SysRegex` backend, and its default set also
+# compiled `esaxx-rs/cpp` with the STATIC CRT (/MT) on MSVC — two CRTs in one
+# image is what LNK2038 refuses, so linking `gliner2-rs` beside `tesseract-rs`
+# failed outright on Windows. 1.0 has no esaxx and no onig; the regex backend is
+# `regex` (tk-serialize's `fancy-regex`, which reaches tk-encode).
 #
-# `esaxx_fast` is trainer-only: in tokenizers 0.23.1 it appears once, at
-# models/unigram/trainer.rs:227, and without it the same call takes the pure-Rust
-# `esaxx_rs::suffix_rs`. This crate does inference and never trains a Unigram
-# model, so the path is unreachable; what disappears is the compiled C++ object.
+# `convert` is what makes `from_file`/`from_bytes` accept a legacy `1.0`
+# tokenizer.json: the reader wants canonical `2.0` and without this feature
+# fails with "tokenizer version '1.0' is not `2.0`; convert it first". Every
+# shipped tokenizer.json here is a `1.0` file, so it is not optional for us.
 #
-# `fancy-regex` replaces `onig` as the `SysRegex` behind the ByteLevel/Split
-# pre-tokenizers — a real change to the inference path, so it was measured
-# rather than assumed (see RELEASE_NOTES). It removes a second C dependency.
-# One backend is mandatory: `default-features = false` alone fails with
-# `compile_error!("One of the `onig`, or `fancy-regex` features must be
-# enabled")`. Note that features being additive, a consumer that asks tokenizers
-# for `onig` gets it back — onig wins when both are enabled.
-tokenizers = { version = "0.23", default-features = false, features = [
-    "progressbar",
-    "fancy-regex",
+# `bpe` is deliberately absent: in tk-encode the BPE model is compiled
+# unconditionally (only `unigram` and `wordpiece` are gated), and the feature
+# gates nothing but tk-serialize's own tests. `default` would add
+# `parallelism` and `serialize`, neither of which this crate uses.
+#
+# Verified against the real weights: both
+# locomo-91-96-v1/models/reader/target/tokenizer.json and
+# muse-glimmer-1.5-30b-q8/tokenizer.json encode byte-identically to the ids
+# 0.23.2 produced, with add_special_tokens both true and false.
+tokenizers = { version = "1.0", default-features = false, features = [
+    "regex",
+    "convert",
 ] }
 anyhow = "1.0"
 half = "2.4"
